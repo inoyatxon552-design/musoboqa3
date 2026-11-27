@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geometriya testi</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1b2333;--mu:#6b7488;--bd:#dfe4ee;--pr:#3b5bdb;--ok:#2f9e44;--no:#e03131}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1c212c;--tx:#eef1f7;--mu:#9aa3b8;--bd:#2c3342}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px;margin-bottom:14px}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:19px;margin:0 0 14px}
+.mu{color:var(--mu);font-size:14px}
+input{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;margin:10px 0}
+button{background:var(--pr);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}button.s{background:var(--bd);color:var(--tx)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+.timer{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;padding:6px 14px;border-radius:10px;background:var(--card);border:1px solid var(--bd)}
+.timer.low{color:var(--no);border-color:var(--no)}
+.opt{display:block;width:100%;text-align:left;background:var(--bg);color:var(--tx);border:2px solid var(--bd);margin:8px 0;padding:12px 14px}
+.opt.sel{border-color:var(--pr);background:rgba(59,91,219,.12)}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.grid button{width:38px;height:38px;padding:0;background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.grid button.done{background:var(--pr);color:#fff;border-color:var(--pr)}.grid button.cur{outline:2px solid var(--tx)}
+.score{font-size:46px;font-weight:800;margin:4px 0}
+.rev{border-left:4px solid var(--no);padding:8px 12px;margin:10px 0;background:var(--bg);border-radius:0 8px 8px 0}
+.rev.ok{border-color:var(--ok)}
+.hidden{display:none}
+</style></head><body>
+<div class="wrap">
+
+<div id="start" class="card">
+ <h1>📐 Geometriya testi</h1>
+ <p class="mu">Uchburchak, to'g'ri to'rtburchak va kvadrat yuzi · 20 ta savol · 40 daqiqa</p>
+ <input id="name" placeholder="Ism va familiyangizni yozing" maxlength="60" autocomplete="name">
+ <button onclick="begin()">Testni boshlash</button>
+ <div id="serr" class="mu" style="color:var(--no);margin-top:8px"></div>
+</div>
+
+<div id="test" class="hidden">
+ <div class="top"><div><b id="who"></b><div class="mu" id="prog"></div></div><div class="timer" id="timer">40:00</div></div>
+ <div class="card"><h2 id="q"></h2><div id="opts"></div>
+  <div class="nav"><button class="s" id="prev" onclick="go(-1)">← Orqaga</button><button id="next" onclick="go(1)">Keyingi →</button></div></div>
+ <div class="card"><div class="mu">Savollar (javob berilganlari ko'k):</div><div class="grid" id="grid"></div>
+  <div style="margin-top:14px"><button onclick="finish(true)" style="background:var(--ok)">✔ Testni yakunlash</button></div></div>
+</div>
+
+<div id="res" class="card hidden"></div>
+</div>
+
+<script>
+/* Savol: [matn, TO'G'RI javob, noto'g'ri1, noto'g'ri2, noto'g'ri3] */
+const BANK=[
+["Uchburchakning yuzi asosi (a) va balandligi (h) orqali qaysi formula bilan topiladi?","S = (a · h) ÷ 2","S = a · h","S = a + h","S = a · a"],
+["Asosi 12 sm, balandligi 5 sm bo'lgan uchburchakning yuzini toping.","30 sm²","60 sm²","17 sm²","25 sm²"],
+["Asosi 9 dm, balandligi 4 dm bo'lgan uchburchakning yuzi necha dm²?","18 dm²","36 dm²","13 dm²","9 dm²"],
+["Uchburchakning yuzi 35 sm², asosi 10 sm. Uning balandligi necha sm?","7 sm","3,5 sm","14 sm","25 sm"],
+["Uchburchakning yuzi 40 m², balandligi 8 m. Uning asosi necha m?","10 m","5 m","20 m","32 m"],
+["Uchburchakning balandligi nima?","Uchidan qarama-qarshi tomonga (yoki uning davomiga) tushirilgan perpendikulyar","Uchini qarama-qarshi tomonning o'rtasi bilan tutashtiruvchi kesma","Uchburchakning eng uzun tomoni","Uchburchak ikki tomonining yig'indisi"],
+["Asosi 14 sm, balandligi 6 sm bo'lgan uchburchakning yuzini toping.","42 sm²","84 sm²","20 sm²","40 sm²"],
+["Uchburchak nima?","Bir to'g'ri chiziqda yotmaydigan uchta nuqtani ketma-ket tutashtiruvchi kesmalardan hosil bo'lgan shakl","Barcha burchaklari to'g'ri bo'lgan shakl","To'rtta tomoni bor yopiq shakl","Ikkita to'g'ri chiziqning kesishgan joyi"],
+["Uchburchakning asosi o'zgarmay, balandligi 2 marta oshirilsa, yuzi qanday o'zgaradi?","2 marta ortadi","2 marta kamayadi","O'zgarmaydi","4 marta ortadi"],
+["To'g'ri to'rtburchak nima?","Barcha burchaklari to'g'ri (90°) bo'lgan to'rtburchak","Barcha tomonlari teng bo'lgan to'rtburchak","Faqat ikkita burchagi to'g'ri bo'lgan to'rtburchak","Uchta tomoni bo'lgan shakl"],
+["To'g'ri to'rtburchakning yuzi uzunligi (a) va eni (b) orqali qanday topiladi?","S = a · b","S = 2 · (a + b)","S = (a · b) ÷ 2","S = a + b"],
+["Uzunligi 15 sm, eni 6 sm bo'lgan to'g'ri to'rtburchakning yuzini toping.","90 sm²","42 sm²","21 sm²","45 sm²"],
+["To'g'ri to'rtburchakning yuzi 56 sm², uzunligi 8 sm. Uning eni necha sm?","7 sm","48 sm","64 sm","14 sm"],
+["To'g'ri to'rtburchakning eni 6 sm, uzunligi eniga qaraganda 3 marta katta. Uning yuzi necha sm²?","108 sm²","54 sm²","36 sm²","24 sm²"],
+["To'g'ri to'rtburchakning qarama-qarshi tomonlari haqida qaysi fikr to'g'ri?","O'zaro teng va parallel","Faqat parallel, lekin teng emas","O'zaro perpendikulyar","Hamma tomonlari teng"],
+["Kvadrat nima?","Barcha tomonlari teng va barcha burchaklari to'g'ri bo'lgan to'rtburchak","Faqat tomonlari teng bo'lgan uchburchak","Qarama-qarshi tomonlari teng, burchaklari to'g'ri bo'lmagan to'rtburchak","Faqat ikkita tomoni teng bo'lgan to'rtburchak"],
+["Tomoni a bo'lgan kvadratning yuzi qaysi formula bilan topiladi?","S = a · a","S = 4 · a","S = a + a","S = 2 · a"],
+["Tomoni 9 sm bo'lgan kvadratning yuzini toping.","81 sm²","36 sm²","18 sm²","27 sm²"],
+["Kvadratning yuzi 64 sm². Uning tomoni necha sm?","8 sm","16 sm","32 sm","4 sm"],
+["Perimetri 24 sm bo'lgan kvadratning yuzini toping.","36 sm²","24 sm²","144 sm²","48 sm²"]
+];
+const TOTAL_SEC=40*60;
+let Q=[],A=[],cur=0,end=0,tick=null,name="",finished=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function begin(){
+ name=$("name").value.trim().replace(/\s+/g," ");
+ if(name.split(" ").length<2){$("serr").textContent="Iltimos, ism va familiyangizni to'liq yozing.";return}
+ Q=shuffle(BANK).map(b=>({q:b[0],o:shuffle(b.slice(1).map((t,i)=>({t,ok:i===0})))}));
+ A=Q.map(()=>-1);cur=0;finished=false;
+ end=Date.now()+TOTAL_SEC*1000;
+ $("who").textContent=name;
+ $("start").classList.add("hidden");$("test").classList.remove("hidden");
+ tick=setInterval(updTimer,500);updTimer();draw();
+}
+function updTimer(){
+ const left=Math.max(0,Math.round((end-Date.now())/1000));
+ $("timer").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+ $("timer").classList.toggle("low",left<=300);
+ if(left<=0&&!finished)finish(false);
+}
+function draw(){
+ const q=Q[cur];
+ $("prog").textContent="Savol "+(cur+1)+" / "+Q.length+" · javob berilgan: "+A.filter(x=>x>=0).length;
+ $("q").textContent=(cur+1)+". "+q.q;
+ $("opts").innerHTML=q.o.map((o,i)=>`<button class="opt ${A[cur]===i?"sel":""}" onclick="pick(${i})">${"ABCD"[i]}) ${esc(o.t)}</button>`).join("");
+ $("prev").disabled=cur===0;$("next").disabled=cur===Q.length-1;
+ $("grid").innerHTML=Q.map((_,i)=>`<button class="${A[i]>=0?"done":""} ${i===cur?"cur":""}" onclick="cur=${i};draw()">${i+1}</button>`).join("");
+}
+function pick(i){A[cur]=i;draw()}
+function go(d){cur=Math.min(Q.length-1,Math.max(0,cur+d));draw()}
+function finish(ask){
+ if(finished)return;
+ const left=A.filter(x=>x<0).length;
+ if(ask&&!confirm(left?`Hali ${left} ta savolga javob bermadingiz. Testni yakunlaysizmi?`:"Testni yakunlaysizmi?"))return;
+ finished=true;clearInterval(tick);
+ const used=Math.min(TOTAL_SEC,Math.round((TOTAL_SEC*1000-Math.max(0,end-Date.now()))/1000));
+ const score=Q.reduce((s,q,i)=>s+(A[i]>=0&&q.o[A[i]].ok?1:0),0),pct=Math.round(score/Q.length*100);
+ const grade=pct>=86?"5 (a'lo)":pct>=71?"4 (yaxshi)":pct>=56?"3 (qoniqarli)":"2 (qoniqarsiz)";
+ const rev=Q.map((q,i)=>{const ok=A[i]>=0&&q.o[A[i]].ok,right=q.o.find(o=>o.ok).t;
+  return `<div class="rev ${ok?"ok":""}"><b>${i+1}. ${esc(q.q)}</b><div class="mu">Sizning javobingiz: ${A[i]>=0?esc(q.o[A[i]].t):"javob berilmagan"} ${ok?"✔":"✘"}</div>${ok?"":`<div style="color:var(--ok)">To'g'ri javob: ${esc(right)}</div>`}</div>`}).join("");
+ $("test").classList.add("hidden");$("res").classList.remove("hidden");
+ $("res").innerHTML=`<h1>Natija</h1><div class="mu">${esc(name)}</div>
+ <div class="score">${score} / ${Q.length}</div>
+ <div>To'g'ri javoblar: <b>${pct}%</b> · Baho: <b>${grade}</b></div>
+ <div class="mu">Sarflangan vaqt: ${Math.floor(used/60)} daqiqa ${used%60} soniya</div>
+ <h2 style="margin-top:20px">Javoblar tahlili</h2>${rev}
+ <button onclick="location.reload()">Qaytadan boshlash</button>`;
+ window.scrollTo(0,0);
+}
+addEventListener("beforeunload",e=>{if(Q.length&&!finished){e.preventDefault();e.returnValue=""}});
+$("name").addEventListener("keydown",e=>{if(e.key==="Enter")begin()});
+</script></body></html>
